@@ -7,7 +7,20 @@ export default defineConfig({
 		dir: "dist/build/bp-min/scripts/server",
 		format: "esm",
 		comments: false,
-		minify: true,
+		minify: {
+			compress: {
+				target: "esnext",
+				joinVars: true,
+				sequences: true,
+				unused: true,
+				treeshake: {
+					annotations: true,
+					propertyReadSideEffects: false,
+					unknownGlobalSideEffects: false,
+					invalidImportSideEffects: false,
+				},
+			},
+		},
 	},
 	external: ["@minecraft/server", "@minecraft/server-ui", "@minecraft/common"],
 	optimization: {
