@@ -8,13 +8,13 @@ export type WorldPrefs = DeepRequired<PB.WorldPrefs>;
 
 // This has to be kept in sync with world-prefs/ui.ts
 const DEFAULTS: WorldPrefs = {
-    consumeHungerBar:      true,
-    timeBudgetInMsPerTick: 30,
-    maxHorizontalDistance: 16,
-    maxVerticalDistance:   32,
+	consumeHungerBar: true,
+	timeBudgetInMsPerTick: 30,
+	maxHorizontalDistance: 16,
+	maxVerticalDistance: 32,
 };
 
 export const worldPrefs = lazy(() => {
-    const prefs = world.getPreferences(PB.WorldPrefs);
-    return populate(prefs, DEFAULTS);
+	const prefs = world.getPreferences(PB.WorldPrefs);
+	return populate(prefs, DEFAULTS);
 });

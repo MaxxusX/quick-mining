@@ -1,26 +1,43 @@
 {
-  "name": "quick-mining-addon",
-  "type": "module",
+	"name": "quick-mining-addon",
+	"type": "module",
 	"private": true,
-  "version": "1.9.0",
-  "description": "Allow players to mine the entire ore veins, trees, and more",
-  "scripts": {
-    "build": "cicada-build",
-    "clean": "cicada-build clean",
-    "distclean": "cicada-build distclean",
-    "install-addon": "cicada-build install",
-    "watch": "cicada-build watch"
-  },
-  "author": "PHO",
-  "license": "CC0-1.0",
-  "homepage": "https://github.com/maxxusx/quick-mining",
-  "devDependencies": {
-    "@protobuf-ts/plugin": "^2.9.3",
-    "cicada-build": "github:depressed-pho/cicada-build",
-    "typescript": "^5.8.3"
-  },
-  "dependencies": {
-    "@protobuf-ts/runtime": "^2.9.3",
-    "cicada-lib": "github:depressed-pho/cicada-lib#stable"
-  }
+	"version": "1.9.0",
+	"description": "Allow players to mine the entire ore veins, trees, and more",
+	"scripts": {
+		"build": "cicada-build && rolldown -c && cd dist/build/quick-mining-addon-bp && cat manifest.json | jq -c '.' > ../bp-min/manifest.json && for f in pack_icon.png LICENSE; do cp $f ../bp-min/$f; done",
+		"clean": "cicada-build clean",
+		"distclean": "cicada-build distclean",
+		"format": "prettier . --write"
+	},
+	"author": "PHO",
+	"license": "CC0-1.0",
+	"homepage": "https://github.com/maxxusx/quick-mining",
+	"devDependencies": {
+		"@minecraft/common": "^1.3.0",
+		"@minecraft/server": "^2.11.0",
+		"@minecraft/server-ui": "^2.3.0",
+		"@prettier/plugin-yuku": "^0.0.3",
+		"@protobuf-ts/plugin": "^2.11.1",
+		"cicada-build": "github:depressed-pho/cicada-build",
+		"prettier": "^3.10.1",
+		"rolldown": "^1.3.4",
+		"typescript": "^5.9.3"
+	},
+	"dependencies": {
+		"@protobuf-ts/runtime": "^2.11.1",
+		"cicada-lib": "github:depressed-pho/cicada-lib#stable"
+	},
+	"devEngines": {
+		"runtime": {
+			"name": "node",
+			"version": "26.13.1",
+			"onFail": "download"
+		},
+		"packageManager": {
+			"name": "pnpm",
+			"version": "12.23.0",
+			"onFail": "download"
+		}
+	}
 }

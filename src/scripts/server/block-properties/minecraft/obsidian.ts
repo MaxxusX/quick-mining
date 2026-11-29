@@ -6,24 +6,18 @@ import { DiamondTier } from "../mixins.js";
 
 /// Base class for obsidian-like blocks.
 abstract class ObsidianLikeProperties extends BlockProperties {
-    public breakingSoundId(): string {
-        return "dig.stone";
-    }
+	public breakingSoundId(): string {
+		return "dig.stone";
+	}
 
-    public isToolSuitable(_perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs) {
-        if (prefs.coverage.obsidian)
-            return tool.tags.has("minecraft:is_pickaxe");
-        else
-            return false;
-    }
+	public isToolSuitable(_perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs) {
+		if (prefs.coverage.obsidian) return tool.tags.has("minecraft:is_pickaxe");
+		else return false;
+	}
 }
 
 // Crying obsidian
-blockProps.addBlockProps(
-    "minecraft:crying_obsidian",
-    DiamondTier(ObsidianLikeProperties));
+blockProps.addBlockProps("minecraft:crying_obsidian", DiamondTier(ObsidianLikeProperties));
 
 // Obsidian
-blockProps.addBlockProps(
-    "minecraft:obsidian",
-    DiamondTier(ObsidianLikeProperties));
+blockProps.addBlockProps("minecraft:obsidian", DiamondTier(ObsidianLikeProperties));

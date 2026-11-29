@@ -5,22 +5,20 @@ import { PlayerPrefs } from "../../player-prefs.js";
 
 /// Bass class for moss-like blocks.
 class MossLikeProperties extends BlockProperties {
-    public breakingSoundId(): string {
-        return "dig.moss";
-    }
+	public breakingSoundId(): string {
+		return "dig.moss";
+	}
 
-    public isToolSuitable(_perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs) {
-        if (prefs.coverage.moss)
-            return tool.tags.has("minecraft:is_hoe");
-        else
-            return false;
-    }
+	public isToolSuitable(_perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs) {
+		if (prefs.coverage.moss) return tool.tags.has("minecraft:is_hoe");
+		else return false;
+	}
 }
 
 class MossCarpetLikeProperties extends MossLikeProperties {
-    public override dependence(): number {
-        return 2;
-    }
+	public override dependence(): number {
+		return 2;
+	}
 }
 
 // Moss Block

@@ -1,0 +1,4 @@
+allowBuilds:
+    cicada-build@https://codeload.github.com/depressed-pho/cicada-build/tar.gz/79fc9fb3c8ab7aa27a453e55fa04b02dc9b93c5b: true
+    cicada-lib@https://codeload.github.com/depressed-pho/cicada-lib/tar.gz/01856f23750d31ea00823f52dc3ce66ca71804ce: true
+    es5-ext: true
