@@ -2,7 +2,7 @@
 	"name": "quick-mining-addon",
 	"type": "module",
 	"private": true,
-	"version": "1.9.0",
+	"version": "2.0.0",
 	"description": "Allow players to mine the entire ore veins, trees, and more",
 	"scripts": {
 		"build": "cicada-build && rolldown -c && cd dist/build/quick-mining-addon-bp && cat manifest.json | jq -c '.' > ../bp-min/manifest.json && for f in pack_icon.png LICENSE; do cp $f ../bp-min/$f; done",
