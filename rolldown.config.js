@@ -16,6 +16,18 @@ export default defineConfig({
 	preserveEntrySignatures: false,
 	transform: {
 		jsx: false,
-		target: "es2025",
+		target: "esnext",
+		typescript: {
+			removeClassFieldsWithoutInitializer: true,
+			optimizeConstEnums: true,
+			optimizeEnums: true,
+		},
+		assumptions: {
+			ignoreFunctionLength: true,
+			noDocumentAll: true,
+			objectRestNoSymbols: true,
+			pureGetters: true,
+			setPublicClassFields: true,
+		},
 	},
 });
