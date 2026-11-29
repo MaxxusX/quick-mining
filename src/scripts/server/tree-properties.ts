@@ -101,9 +101,7 @@ export class TreePropertyRegistry {
 	public add(tree: ITreeProperties): this {
 		// Validation
 		for (const part of ["log", "wood", "strippedLog", "strippedWood", "roots"] as const) {
-			// @ts-ignore: TypeScript of course doesn't like this.
 			if (tree[part] !== undefined && this.#treeFor.has(tree[part]))
-				// @ts-ignore: TypeScript of course doesn't like this.
 				throw new Error(
 					`${tree[part]} has already been registered as a part of another tree`
 				);
@@ -113,7 +111,7 @@ export class TreePropertyRegistry {
 			throw new Error(`If "roots" is defined "rootsSound" must also be defined`);
 
 		// Generate block properties and register them.
-		const woodSound: string = tree.woodSound ?? "dig.wood";
+		const woodSound = tree.woodSound ?? "dig.wood";
 
 		if (tree.log !== undefined) {
 			blockProps.addBlockProps(
