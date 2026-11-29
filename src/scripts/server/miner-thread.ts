@@ -15,6 +15,16 @@ import { type PlayerSession } from "./player-session.js";
 import { isStandingOn } from "./utils.js";
 import { worldPrefs } from "./world-prefs.js";
 
+// prevent players from quickmining the block they're standing on
+const PREVENT_QUICKMINING_GROUND = true; // keepGroundFromQuickMined
+// self explanatory
+const ABORT_BEFORE_NAMED_TOOL_BREAKS = true;
+// durability at which to stop quickmining w/ named tool
+const TOOL_PROTECTION_MARGIN = 4;
+// minimum hunger required to quickmine
+const HUNGER_BAR_THRESHOLD = 3;
+
+// TODO: just make this into 1 big generator function to avoid class overhead
 export class MinerThread extends Thread {
 	readonly #player: Player;
 	readonly #playerPrefs: PlayerPrefs;
@@ -31,9 +41,6 @@ export class MinerThread extends Thread {
 	readonly #loots: ItemBag;
 	readonly #soundsPlayed: Set<string>;
 	#experience: number;
-
-	public static readonly TOOL_PROTECTION_MARGIN = 4;
-	public static readonly HUNGER_BAR_THRESHOLD = 3;
 
 	static #ordBlock(ba: Block, bb: Block): -1 | 0 | 1 {
 		// We sort scheduled blocks by Y, then X, and then Z, and mine
@@ -77,7 +84,11 @@ export class MinerThread extends Thread {
 	}
 
 	protected async *run() {
+		// Don't quickmine in creative.
+		if (this.#isCreative) return false;
+
 		const timer = new Timer();
+		const timeBudgetInMsPerTick = worldPrefs.timeBudgetInMsPerTick;
 
 		// The first path: discover blocks to quick-mine. This is a
 		// non-destructive operation. Note that the block located at
@@ -89,7 +100,7 @@ export class MinerThread extends Thread {
 			const loc = this.#toScan.deleteAny()!;
 			this.#scan(loc);
 
-			if (timer.elapsedMs >= worldPrefs.timeBudgetInMsPerTick) {
+			if (timer.elapsedMs >= timeBudgetInMsPerTick) {
 				yield;
 				timer.reset();
 			}
@@ -102,7 +113,7 @@ export class MinerThread extends Thread {
 			// We must mine the most fragile blocks first.
 			for (const toMine of this.#toMineFor.values().reverse()) {
 				for (const [block, [way, perm]] of toMine.entries().reverse()) {
-					if (this.#playerPrefs.protection.keepGroundFromQuickMined) {
+					if (PREVENT_QUICKMINING_GROUND) {
 						if (this.#player.isValid && isStandingOn(this.#player, block)) continue;
 					}
 
@@ -116,7 +127,7 @@ export class MinerThread extends Thread {
 						if (!this.#consumeHungerBar()) break;
 					}
 
-					if (timer.elapsedMs >= worldPrefs.timeBudgetInMsPerTick) {
+					if (timer.elapsedMs >= timeBudgetInMsPerTick) {
 						this.#flushLoots();
 						this.#soundsPlayed.clear();
 						/* We are leaving the tick. Before we leave we must
@@ -126,7 +137,7 @@ export class MinerThread extends Thread {
 						 * locked before terminating the thread.
 						 */
 						if (!slotLocked) {
-							if (!this.#isCreative) this.#toolSlot.lockMode = ItemLockMode.slot;
+							this.#toolSlot.lockMode = ItemLockMode.slot;
 							slotLocked = true;
 						}
 						yield;
@@ -141,8 +152,11 @@ export class MinerThread extends Thread {
 	}
 
 	get #isCreative(): boolean {
-		if (this.#player.isValid) return this.#player.gameMode == GameMode.Creative;
-		else return false;
+		if (this.#player.isValid) {
+			return this.#player.gameMode == GameMode.Creative;
+		} else {
+			return false;
+		}
 	}
 
 	#horizDist(x: number, z: number): number {
@@ -187,19 +201,26 @@ export class MinerThread extends Thread {
 
 				// This is one of the slowest part of this entire addon. We
 				// must optimize this very carefully.
+				const maxVerticalDistance = worldPrefs.maxVerticalDistance;
+				const maxHorizontalDistance = worldPrefs.maxHorizontalDistance;
+				const locX = loc.x;
+				const locY = loc.y;
+				const locZ = loc.z;
+				const scanned = this.#scanned;
+				const toScan = this.#toScan;
 				for (let y = -1; y <= 1; y++) {
-					if (this.#vertDist(loc.y + y) > worldPrefs.maxVerticalDistance) continue;
+					if (this.#vertDist(locY + y) > maxVerticalDistance) continue;
 
 					for (let x = -1; x <= 1; x++) {
+						const scanX = locX + x;
 						for (let z = -1; z <= 1; z++) {
 							const loc1 = loc.offset(x, y, z);
-							if (!this.#scanned.has(loc1) && !this.#toScan.has(loc1)) {
-								if (
-									this.#horizDist(loc.x + x, loc.z + z) >
-									worldPrefs.maxHorizontalDistance
-								)
-									this.#scanned.add(loc1);
-								else this.#toScan.add(loc1);
+							if (!scanned.has(loc1) && !toScan.has(loc1)) {
+								if (this.#horizDist(scanX, locZ + z) > maxHorizontalDistance) {
+									scanned.add(loc1);
+								} else {
+									toScan.add(loc1);
+								}
 							}
 						}
 					}
@@ -212,14 +233,20 @@ export class MinerThread extends Thread {
 	#playSound(soundId: string, at?: Location): void {
 		if (this.#soundsPlayed.has(soundId)) return;
 
-		if (at) this.#dimension.playSound(soundId, at);
-		else this.#player.playSound(soundId);
+		if (at) {
+			this.#dimension.playSound(soundId, at);
+		} else {
+			this.#player.playSound(soundId);
+		}
 
 		this.#soundsPlayed.add(soundId);
 	}
 
 	/// Return `true` iff we should continue mining blocks.
 	#tryMining(block: Block, way: MiningWay, perm: BlockPermutation): boolean {
+		// Don't quickmine in creative.
+		if (this.#isCreative) return false;
+
 		console.assert(way === MiningWay.MineRegularly || way === MiningWay.MineAsABonus);
 
 		// Players might have moved away from this block, and it's
@@ -237,8 +264,7 @@ export class MinerThread extends Thread {
 			// Play a breaking sound only once per tick.
 			this.#playSound(props.breakingSoundId(perm), block.location);
 
-			// Consume the durability unless the player is in creative.
-			if (!this.#isCreative && props.consumesDurability(perm, this.#tool)) {
+			if (props.consumesDurability(perm, this.#tool)) {
 				// The item stack this.#tool is only a snapshot of the tool
 				// the player used to initiate quick-mining. At this point
 				// they might have put it in a chest, handed it to another
@@ -249,12 +275,13 @@ export class MinerThread extends Thread {
 
 				const tool = this.#toolSlot.item!;
 				if (tool && tool.durability) {
-					if (this.#playerPrefs.protection.abortBeforeNamedToolBreaks) {
+					if (ABORT_BEFORE_NAMED_TOOL_BREAKS) {
 						if (
 							tool.nameTag !== undefined &&
-							tool.durability.current <= MinerThread.TOOL_PROTECTION_MARGIN
-						)
+							tool.durability.current <= TOOL_PROTECTION_MARGIN
+						) {
 							return false;
+						}
 					}
 
 					if (tool.durability.damage(1)) {
@@ -283,18 +310,19 @@ export class MinerThread extends Thread {
 			this.#loots.merge(loots);
 			this.#experience += xp;
 		} else {
+			const loc = block.location.offset(0.5);
+			const dim = this.#dimension;
+
 			// The player asked us to cause server lag by not automatically
 			// collecting loots for them. Okay then. Spam the server with a
 			// fabulous amount of item entities.
-			if (!this.#isCreative) {
-				for (const stack of loots)
-					this.#dimension.spawnItem(stack, block.location.offset(0.5));
+			for (const stack of loots)
+				dim.spawnItem(stack, loc);
 
-				// There are no means to spawn experience orbs with an
-				// arbitrary xp value. Shit.
-				for (let i = 0; i < xp; i++)
-					this.#dimension.spawnEntity("minecraft:xp_orb", block.location.offset(0.5));
-			}
+			// There are no means to spawn experience orbs with an
+			// arbitrary xp value. Shit.
+			for (let i = 0; i < xp; i++)
+				dim.spawnEntity("minecraft:xp_orb", loc);
 		}
 		props.break(block, tool);
 
@@ -303,37 +331,41 @@ export class MinerThread extends Thread {
 
 	/// Return `true` iff we should continue mining blocks.
 	#consumeHungerBar(): boolean {
-		if (!this.#player.isValid) return false;
+		const plr = this.#player;
+		if (!plr.isValid) return false;
 
-		this.#player.exhaustion.current += 0.005;
-		if (this.#player.exhaustion.current >= 4) {
-			this.#player.exhaustion.current -= 4;
-			if (this.#player.saturation.current > 0)
-				this.#player.saturation.current = Math.max(0, this.#player.saturation.current - 1);
-			else this.#player.hunger.current = Math.max(0, this.#player.hunger.current - 1);
-			return this.#player.hunger.current >= MinerThread.HUNGER_BAR_THRESHOLD;
+		plr.exhaustion.current += 0.005;
+		if (plr.exhaustion.current >= 4) {
+			plr.exhaustion.current -= 4;
+			if (plr.saturation.current > 0) {
+				plr.saturation.current = Math.max(0, plr.saturation.current - 1);
+			} else {
+				plr.hunger.current = Math.max(0, plr.hunger.current - 1);
+			}
+			return plr.hunger.current >= HUNGER_BAR_THRESHOLD;
 		}
 		return true;
 	}
 
 	#flushLoots() {
+		const plr = this.#player;
 		// Place items directly in the player inventory.
-		if (this.#player.isValid) {
+		if (plr.isValid) {
 			// But creative players should not receive items or XPs.
 			if (!this.#isCreative) {
 				for (const stack of this.#loots) {
-					const leftover = this.#player.inventory.add(stack);
+					const leftover = plr.inventory.add(stack);
 					if (leftover) {
 						// We should still play the "pop" sound if at least
 						// a part of the stack could be picked up.
 						if (leftover.amount < stack.amount)
-							this.#playSound("random.pop", this.#player.location);
+							this.#playSound("random.pop", plr.location);
 
 						// Items that didn't fit in their inventory should
 						// be spawned as item entities.
-						this.#player.dimension.spawnItem(leftover, this.#player.location);
+						plr.dimension.spawnItem(leftover, plr.location);
 					} else {
-						this.#playSound("random.pop", this.#player.location);
+						this.#playSound("random.pop", plr.location);
 					}
 				}
 
@@ -341,7 +373,7 @@ export class MinerThread extends Thread {
 					// If the user has any equipped items that have Mending,
 					// consume the XP for repairing them.
 					const toMend: [EquipmentSlot, ItemStack][] = [];
-					this.#player.equipment.forEach((item, slot) => {
+					plr.equipment.forEach((item, slot) => {
 						if (item.enchantments.has("mending")) {
 							const dur = item.durability;
 							if (dur && dur.current < dur.maximum) toMend.push([slot, item]);
@@ -359,7 +391,7 @@ export class MinerThread extends Thread {
 							// XP is consumed in this case.
 							dur.current++;
 						}
-						this.#player.equipment.set(slot, item);
+						plr.equipment.set(slot, item);
 
 						if (dur.current >= dur.maximum)
 							// This tool is now fully repaired.
@@ -371,25 +403,27 @@ export class MinerThread extends Thread {
 				// into the player.
 				while (this.#experience > 0) {
 					const toNextLevel =
-						this.#player.totalXpNeededForNextLevel -
-						this.#player.xpEarnedAtCurrentLevel;
+						plr.totalXpNeededForNextLevel - plr.xpEarnedAtCurrentLevel;
 					const toAbsorb = Math.max(1, Math.min(this.#experience, toNextLevel));
 
-					this.#player.addExperience(toAbsorb);
-					if (toAbsorb >= toNextLevel) this.#playSound("random.levelup");
-					else this.#playSound("random.orb");
-
+					plr.addExperience(toAbsorb);
+					this.#playSound((toAbsorb >= toNextLevel) ? "random.levelup" : "random.orb");
 					this.#experience -= toAbsorb;
 				}
 			}
 		} else {
 			// But the player is invalid. Maybe the they have left?
-			for (const stack of this.#loots)
-				this.#dimension.spawnItem(stack, this.#origLoc.offset(0.5));
+			const dim = this.#dimension;
+			const loc = this.#origLoc.offset(0.5);
+
+			const loot = this.#loots;
+			for (const stack of loot)
+				dim.spawnItem(stack, loc);
 
 			// We cannot spawn experience orbs with custom values. Shit.
-			for (let i = 0; i < this.#experience; i++)
-				this.#dimension.spawnEntity("minecraft:xp_orb", this.#origLoc.offset(0.5));
+			const exp = this.#experience;
+			for (let i = 0; i < exp; i++)
+				dim.spawnEntity("minecraft:xp_orb", loc);
 		}
 		this.#loots.clear();
 		this.#experience = 0;
