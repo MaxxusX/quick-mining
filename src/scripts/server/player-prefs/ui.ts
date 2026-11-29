@@ -8,10 +8,10 @@ const PROTECTION = [
 	"abortBeforeNamedToolBreaks",
 	"keepGroundFromQuickMined",
 	"keepBuddingAmethystFromBroken",
-];
+] as const;
 
 // This has to be kept in sync with ../player-prefs.ts
-const LOOTS = ["autoCollect"];
+const LOOTS = ["autoCollect"] as const;
 
 // This has to be kept in sync with ../player-prefs.ts
 const COVERAGE = [
@@ -43,7 +43,7 @@ const COVERAGE = [
 	"terracotta",
 	"wartBlocks",
 	"wood",
-];
+] as const;
 
 export class PlayerPrefsUI {
 	public static async open(player: Player, prefs: PlayerPrefs): Promise<void> {
@@ -51,7 +51,7 @@ export class PlayerPrefsUI {
 
 		// Protection
 		form.label("Protection");
-		if (PROTECTION.length != Object.entries(prefs.protection).length)
+		if (PROTECTION.length !== Object.entries(prefs.protection).length)
 			throw new Error("Internal error: PROTECTION not in sync with proto");
 		for (const prot of PROTECTION) {
 			// @ts-ignore: TypeScript obviously doesn't like this
@@ -70,7 +70,7 @@ export class PlayerPrefsUI {
 
 		// Loots
 		form.label("Loots");
-		if (LOOTS.length != Object.entries(prefs.loots).length)
+		if (LOOTS.length !== Object.entries(prefs.loots).length)
 			throw new Error("Internal error: LOOTS not in sync with proto");
 		for (const loots of LOOTS) {
 			// @ts-ignore: TypeScript obviously doesn't like this
@@ -115,7 +115,7 @@ export class PlayerPrefsUI {
 
 		// Block Coverage
 		form.label("Block Coverage");
-		if (COVERAGE.length != Object.entries(prefs.coverage).length)
+		if (COVERAGE.length !== Object.entries(prefs.coverage).length)
 			throw new Error("Internal error: COVERAGE not in sync with proto");
 		for (const cover of COVERAGE) {
 			// @ts-ignore: TypeScript obviously doesn't like this
