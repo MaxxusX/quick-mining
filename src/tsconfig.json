@@ -11,8 +11,17 @@
 		"noUnusedLocals": true,
 		"noUnusedParameters": true,
 		"strict": true,
-		"sourceMap": false,
 		"lib": ["ES2023", "DOM"],
-		"baseUrl": "."
+		"baseUrl": ".",
+
+		"rootDir": ".",
+		"isolatedDeclarations": true,
+		"useDefineForClassFields": false,
+		"target": "ESNext",
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"alwaysStrict": true,
+		"resolveJsonModule": true,
+		"sourceMap": false
 	}
 }
