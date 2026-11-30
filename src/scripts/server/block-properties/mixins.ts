@@ -12,11 +12,20 @@ import {
 import { PlayerPrefs } from "../player-prefs.js";
 
 /**
+ * Interface for objects that has a concrete implementation of {@link BlockProperties.prototype.isToolSuitable}.
+ */
+export interface IIsToolSuitable {
+	isToolSuitable(perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs): boolean;
+}
+
+/**
  * Mixin for blocks that should be considered equivalent ignoring a certain block state.
  * This mixin overrides `isEquivalentTo`.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function IgnoringState<T extends Constructor<BlockProperties>>(base: T, state: string) {
 	abstract class IgnoringState extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override isEquivalentTo(pa: BlockPermutation, pb: BlockPermutation): boolean {
 			if (pa.typeId !== pb.typeId) return false;
 
@@ -36,8 +45,10 @@ export function IgnoringState<T extends Constructor<BlockProperties>>(base: T, s
  * Mixin for blocks that should be considered equivalent ignoring any block states.
  * This mixin overrides `isEquivalentTo`.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function IgnoringAllStates<T extends Constructor<BlockProperties>>(base: T) {
 	abstract class IgnoringAllStates extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override isEquivalentTo(pa: BlockPermutation, pb: BlockPermutation): boolean {
 			return pa.typeId === pb.typeId;
 		}
@@ -49,10 +60,12 @@ export function IgnoringAllStates<T extends Constructor<BlockProperties>>(base: 
 /**
  * Mixin for blocks requiring a silk-touch tool to quick-mine.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function SilkTouchForQuickMining<T extends Constructor<BlockProperties & IIsToolSuitable>>(
 	base: T
 ) {
 	abstract class SilkTouchForQuickMining extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override isToolSuitable(perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs) {
 			return tool.enchantments.has("silk_touch") && super.isToolSuitable(perm, tool, prefs)
 		}
@@ -62,21 +75,16 @@ export function SilkTouchForQuickMining<T extends Constructor<BlockProperties & 
 }
 
 /**
- * Interface for objects that has a concrete implementation of {@link BlockProperties.prototype.isToolSuitable}.
- */
-export interface IIsToolSuitable {
-	isToolSuitable(perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs): boolean;
-}
-
-/**
  * Mixin for blocks that drop something other than the mined blocks themselves.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function Drops<T extends Constructor<BlockProperties>>(base: T, loot: LootPool | ItemStack) {
 	abstract class Drops extends base {
 		readonly #loots = new LootTable().always([
 			loot instanceof LootPool ? loot : new LootPool().entry(loot),
 		]);
 
+		/* #__NO_SIDE_EFFECTS__ */
 		public override lootTable(): LootTable {
 			return this.#loots;
 		}
@@ -88,6 +96,7 @@ export function Drops<T extends Constructor<BlockProperties>>(base: T, loot: Loo
 /**
  * Mixin for blocks requiring a silk-touch tool to drop itself, and drop nothing otherwise.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function SilkTouchForDrop<T extends Constructor<BlockProperties>>(base: T) {
 	return Fragile(base, new LootPool());
 }
@@ -95,6 +104,7 @@ export function SilkTouchForDrop<T extends Constructor<BlockProperties>>(base: T
 /**
  * Combination of `SilkTouchForQuickMining` and `SilkTouchForDrop`.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function SilkTouchRequired<T extends Constructor<BlockProperties & IIsToolSuitable>>(
 	base: T
 ) {
@@ -105,11 +115,13 @@ export function SilkTouchRequired<T extends Constructor<BlockProperties & IIsToo
  * Mixin for blocks that use a different loot table when mined with a non-silk-touch tool.
  * This is a generalization of {@link SilkTouchForDrop}.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function Fragile<T extends Constructor<BlockProperties>>(
 	base: T,
 	degraded: LootPool | ItemStack
 ) {
 	abstract class Fragile extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override lootTable(perm: BlockPermutation): LootTable {
 			const stack = perm.getItemStack(1);
 			if (stack) {
@@ -135,18 +147,20 @@ export function Fragile<T extends Constructor<BlockProperties>>(
 /**
  * Mixin for blocks that yield experience when mined with a non-silk-touch tool.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function YieldsExperience<T extends Constructor<BlockProperties>>(
 	base: T,
 	min: number,
-	max = min
+	max: number
 ) {
+	max ??= min;
+
 	abstract class YieldsExperience extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override experience(_: BlockPermutation, tool: ItemStack): number {
-			if (tool.enchantments.has("silk_touch")) {
-				return 0;
-			} else {
-				return randomIntInClosedInterval(min, max);
-			}
+			return tool.enchantments.has("silk_touch")
+				? 0
+				: randomIntInClosedInterval(min, max)
 		}
 	}
 
@@ -156,7 +170,8 @@ export function YieldsExperience<T extends Constructor<BlockProperties>>(
 /**
  * Mixin for blocks whose drops are affected multiplicatively by Fortune.
  */
-export function MultiplicativeDrops<T extends Constructor<BlockProperties>>(
+/* #__NO_SIDE_EFFECTS__ */
+export function MultiplicativeDrops<T extends Constructor<BlockProperties>>(/
 	base: T,
 	block: ItemStack,
 	minRolls: number,
@@ -172,6 +187,7 @@ export function MultiplicativeDrops<T extends Constructor<BlockProperties>>(
 		]);
 
 	abstract class MultiplicativeDrops extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override lootTable(_: BlockPermutation): LootTable {
 			return loots;
 		}
@@ -183,6 +199,7 @@ export function MultiplicativeDrops<T extends Constructor<BlockProperties>>(
 /**
  * Mixin for blocks whose drops use discrete uniform distribution.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function DiscreteUniformDrops<T extends Constructor<BlockProperties>>(
 	base: T,
 	block: ItemStack,
@@ -202,6 +219,7 @@ export function DiscreteUniformDrops<T extends Constructor<BlockProperties>>(
 		]);
 
 	abstract class DiscreteUniformDrops extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override lootTable(_: BlockPermutation): LootTable {
 			return loots;
 		}
@@ -213,8 +231,10 @@ export function DiscreteUniformDrops<T extends Constructor<BlockProperties>>(
 /**
  * Mixin for blocks requiring stone-tier tools to mine.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function StoneTier<T extends Constructor<BlockProperties & IIsToolSuitable>>(base: T) {
 	abstract class StoneTier extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override isToolSuitable(
 			perm: BlockPermutation,
 			tool: ItemStack,
@@ -235,8 +255,10 @@ export function StoneTier<T extends Constructor<BlockProperties & IIsToolSuitabl
 /**
  * Mixin for blocks requiring iron-tier tools to mine.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function IronTier<T extends Constructor<BlockProperties & IIsToolSuitable>>(base: T) {
 	abstract class IronTier extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override isToolSuitable(
 			perm: BlockPermutation,
 			tool: ItemStack,
@@ -256,8 +278,10 @@ export function IronTier<T extends Constructor<BlockProperties & IIsToolSuitable
 /**
  * Mixin for blocks requiring diamond-tier tools to mine.
  */
+/* #__NO_SIDE_EFFECTS__ */
 export function DiamondTier<T extends Constructor<BlockProperties & IIsToolSuitable>>(base: T) {
 	abstract class DiamondTier extends base {
+		/* #__NO_SIDE_EFFECTS__ */
 		public override isToolSuitable(
 			perm: BlockPermutation,
 			tool: ItemStack,
