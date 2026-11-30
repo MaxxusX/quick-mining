@@ -3,7 +3,7 @@ import { GameMode, Player, PlayerPermissionLevel } from "cicada-lib/player.js";
 import { Latch } from "cicada-lib/sync/latch.js";
 import { spawn } from "cicada-lib/thread.js";
 import { world } from "cicada-lib/world.js";
-import * as Fmt from "cicada-lib/fmt-code.js";
+import { Color } from "./colors.js";
 import { logDebug } from "./logger.js";
 import { blockProps } from "./block-properties.js";
 import { MinerThread, TOOL_PROTECTION_MARGIN, HUNGER_BAR_THRESHOLD } from "./miner-thread.js";
@@ -135,9 +135,9 @@ world.afterEvents.playerSpawn.subscribe(async (ev) => {
 	const plr = ev.player;
 
 	plr.sendMessage([
-		Fmt.toString([Fmt.setColour(Fmt.Colour.Orange)]),
+		Color.Orange,
 		"Quick Mining Addon v" + pkg.version,
-		Fmt.toString([Fmt.reset, Fmt.setColour(Fmt.Colour.Green)]),
+		Color.Green,
 		{ translate: "game.quick-mining.message.welcome.installed" },
 		{
 			translate: (() => {
@@ -153,28 +153,28 @@ world.afterEvents.playerSpawn.subscribe(async (ev) => {
 				}
 			})(),
 		},
-		Fmt.toString([Fmt.reset]),
+		Color.Reset,
 	]);
 
 	plr.sendMessage([
-		Fmt.toString([Fmt.setColour(Fmt.Colour.Green)]),
+		Color.Green,
 		{ translate: "game.quick-mining.message.welcome.prefs-cmd.0" },
-		Fmt.toString([Fmt.setColour(Fmt.Colour.WarmLightGray)]),
+		Color.WarmLightGray,
 		"/qmine-prefs",
-		Fmt.toString([Fmt.setColour(Fmt.Colour.Green)]),
+		Color.Green,
 		{ translate: "game.quick-mining.message.welcome.prefs-cmd.1" },
-		Fmt.toString([Fmt.reset]),
+		Color.Reset,
 	]);
 
 	if (plr.permissionLevel >= PlayerPermissionLevel.Operator) {
 		plr.sendMessage([
-			Fmt.toString([Fmt.setColour(Fmt.Colour.Green)]),
+			Color.Green,
 			{ translate: "game.quick-mining.message.welcome.admin-cmd.0" },
-			Fmt.toString([Fmt.setColour(Fmt.Colour.WarmLightGray)]),
+			Color.WarmLightGray,
 			"/qmine-admin",
-			Fmt.toString([Fmt.setColour(Fmt.Colour.Green)]),
+			Color.Green,
 			{ translate: "game.quick-mining.message.welcome.admin-cmd.1" },
-			Fmt.toString([Fmt.reset]),
+			Color.Reset,
 		]);
 	}
 });
