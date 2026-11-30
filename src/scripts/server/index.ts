@@ -6,7 +6,7 @@ import { spawn } from "cicada-lib/thread.js";
 import { world } from "cicada-lib/world.js";
 import * as Fmt from "cicada-lib/fmt-code.js";
 import { blockProps } from "./block-properties.js";
-import { MinerThread } from "./miner-thread.js";
+import { MinerThread, TOOL_PROTECTION_MARGIN, HUNGER_BAR_THRESHOLD } from "./miner-thread.js";
 import { QuickMiningMode } from "./player-prefs.js";
 import { PlayerSession } from "./player-session.js";
 import { isStandingOn } from "./utils.js";
@@ -14,12 +14,12 @@ import { worldPrefs } from "./world-prefs.js";
 import pkg from "package.json";
 import * as MinecraftProps from "./block-properties/minecraft.js";
 import "./commands.js";
-import "./commands/legacy.js";
+// import "./commands/legacy.js";
 
 const SHOW_DEBUG_INFO = false;
 
 const propsLoaded = new Latch(1);
-world.afterEvents.worldLoad.subscribe((_ev) => {
+world.afterEvents.worldLoad.subscribe((_) => {
 	world.usePlayerSessions(PlayerSession);
 
 	spawn(async function* () {
@@ -38,14 +38,16 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 
 	if (SHOW_DEBUG_INFO) {
 		console.debug("==========");
-		if (tool)
+		if (tool) {
 			console.debug(
 				"%s is breaking a block %o using %o",
 				player.name,
 				block.typeId,
 				tool.typeId
 			);
-		else console.debug("%s is breaking a block %o by hand", player.name, block.typeId);
+		} else {
+			console.debug("%s is breaking a block %o by hand", player.name, block.typeId);
+		}
 		console.debug("Block:", block);
 		console.debug("Tool:", tool);
 	}
@@ -72,7 +74,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 		prefs.protection.abortBeforeNamedToolBreaks &&
 		player.gameMode !== GameMode.Creative &&
 		tool.nameTag !== undefined &&
-		(tool.durability?.current ?? Infinity) <= MinerThread.TOOL_PROTECTION_MARGIN
+		(tool.durability?.current ?? Infinity) <= TOOL_PROTECTION_MARGIN
 	) {
 		ev.cancel();
 		return;
@@ -80,7 +82,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 
 	if (!isQuickMiningEnabled(player)) return;
 
-	if (worldPrefs.consumeHungerBar && player.hunger.current < MinerThread.HUNGER_BAR_THRESHOLD)
+	if (worldPrefs.consumeHungerBar && player.hunger.current < HUNGER_BAR_THRESHOLD)
 		return;
 
 	if (!props.isToolSuitable(perm, tool, prefs)) return;
@@ -104,25 +106,25 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 		setTimeout(() => player.teleport(loc));
 	}
 
-	// We are going to use async/await from here. The event handler itself
-	// cannot be asynchronous because it has to call ev.cancel()
-	// synchronously.
-	const slot = player.inventory.slot(player.selectedSlotIndex);
-	(async () => {
-		if (session.runningMiner) {
-			// The miner thread this player spawned in the past has not
-			// finished yet. We don't want to spawn more. Do nothing and
-			// forget about this attempt.
-		} else {
-			// There are currently no running miner threads spawned by this
-			// player. We can spawn one.
+	if (session.runningMiner) {
+		// The miner thread this player spawned in the past has not
+		// finished yet. We don't want to spawn more. Do nothing and
+		// forget about this attempt.
+	} else {
+		// There are currently no running miner threads spawned by this
+		// player. We can spawn one.
+
+		const slot = player.inventory.slot(player.selectedSlotIndex);
+		(async () => {
 			session.runningMiner = new MinerThread(player, slot, tool, block, perm).start();
 			await session.runningMiner.join();
 			session.runningMiner = null;
-		}
-	})();
+		})();
+	}
+	
 });
 
+/* #__NO_SIDE_EFFECTS__ */
 function isQuickMiningEnabled(player: Player): boolean {
 	switch (player.getSession<PlayerSession>().playerPrefs.mode) {
 		case QuickMiningMode.WhenSneaking:
