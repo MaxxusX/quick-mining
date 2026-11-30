@@ -16,13 +16,13 @@ import { isStandingOn } from "./utils.js";
 import { worldPrefs } from "./world-prefs.js";
 
 // prevent players from quickmining the block they're standing on
-const PREVENT_QUICKMINING_GROUND = true; // keepGroundFromQuickMined
+export const PREVENT_QUICKMINING_GROUND = true; // keepGroundFromQuickMined
 // self explanatory
-const ABORT_BEFORE_NAMED_TOOL_BREAKS = true;
+export const ABORT_BEFORE_NAMED_TOOL_BREAKS = true;
 // durability at which to stop quickmining w/ named tool
-const TOOL_PROTECTION_MARGIN = 4;
+export const TOOL_PROTECTION_MARGIN = 4;
 // minimum hunger required to quickmine
-const HUNGER_BAR_THRESHOLD = 3;
+export const HUNGER_BAR_THRESHOLD = 3;
 
 // TODO: just make this into 1 big generator function to avoid class overhead
 export class MinerThread extends Thread {
