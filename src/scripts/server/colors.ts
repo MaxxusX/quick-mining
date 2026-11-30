@@ -1,0 +1,32 @@
+export const enum Color {
+    Reset         = "§r",
+    Bold          = "§l",
+    Italicize     = "§o",
+
+    Black         = "§0",
+    DarkBlue      = "§1",
+    DarkGreen     = "§2",
+    DarkAqua      = "§3",
+    DarkRed       = "§4",
+    DarkPurple    = "§5",
+    Orange        = "§6",
+    Gray          = "§7",
+    DarkGray      = "§8",
+    Blue          = "§9",
+    Green         = "§a",
+    LightBlue     = "§b",
+    Red           = "§c",
+    Pink          = "§d",
+    Yellow        = "§e",
+    White         = "§f",
+    Gold          = "§g",
+    WarmLightGray = "§h",
+    CoolLightGray = "§i",
+    DarkBrown     = "§j",
+    DarkerRed     = "§m", // Officially called "dark red" but the name conflicts with §4.
+    Brown         = "§n",
+    DarkGold      = "§p", // Officially called "gold" but the name conflicts with §g.
+    Aqua          = "§s",
+    DarkTeal      = "§t",
+    Purple        = "§u",
+};
