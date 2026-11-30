@@ -71,7 +71,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	// Tool protection should happen regardless of whether quick-mining is
 	// enabled.
 	if (
-		prefs.protection.abortBeforeNamedToolBreaks &&
+		ABORT_BEFORE_NAMED_TOOL_BREAKS &&
 		player.gameMode !== GameMode.Creative &&
 		tool.nameTag !== undefined &&
 		(tool.durability?.current ?? Infinity) <= TOOL_PROTECTION_MARGIN
@@ -100,8 +100,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	// all. Work around the issue by teleporting the player to the location
 	// where they initially were.
 	if (isStandingOn(player, block)) {
-		// But of course we can only do it after exiting the read-only
-		// mode.
+		// But of course we can only do it after exiting the read-only mode.
 		const loc = player.location;
 		setTimeout(() => player.teleport(loc));
 	}
