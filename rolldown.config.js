@@ -17,7 +17,7 @@ export default defineConfig({
 				treeshake: {
 					annotations: true,
 					propertyReadSideEffects: false,
-					unknownGlobalSideEffects: false,
+					//unknownGlobalSideEffects: false,
 					invalidImportSideEffects: false,
 				},
 			},
