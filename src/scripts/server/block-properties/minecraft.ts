@@ -24,7 +24,7 @@ const MODULES = [
 	"./minecraft/shrooms.js",
 	"./minecraft/terracotta.js",
 	"./minecraft/trees.js",
-];
+] as const;
 
 export async function* load() {
 	for (const mod of MODULES) {
