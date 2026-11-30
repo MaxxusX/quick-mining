@@ -1,4 +1,4 @@
-import "cicada-lib/shims/timeout.js";
+import { system } from "@minecraft/server";
 import { GameMode, Player, PlayerPermissionLevel } from "cicada-lib/player.js";
 import { Latch } from "cicada-lib/sync/latch.js";
 import { spawn } from "cicada-lib/thread.js";
@@ -56,7 +56,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 		ev.cancel();
 		if (isStandingOn(player, block)) {
 			const loc = player.location;
-			setTimeout(() => player.teleport(loc));
+			system.run(() => player.teleport(loc));
 		}
 		return;
 	}
@@ -89,7 +89,7 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	if (isStandingOn(player, block)) {
 		// But of course we can only do it after exiting the read-only mode.
 		const loc = player.location;
-		setTimeout(() => player.teleport(loc));
+		system.run(() => player.teleport(loc));
 	}
 
 	if (session.runningMiner) {
@@ -99,7 +99,6 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	} else {
 		// There are currently no running miner threads spawned by this
 		// player. We can spawn one.
-
 		const slot = player.inventory.slot(player.selectedSlotIndex);
 		(async () => {
 			session.runningMiner = new MinerThread(player, slot, tool, block, perm).start();
@@ -107,7 +106,6 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 			session.runningMiner = null;
 		})();
 	}
-	
 });
 
 /* #__NO_SIDE_EFFECTS__ */
