@@ -4,29 +4,30 @@ import { ItemStack } from "cicada-lib/item/stack.js";
 import { LootTable, LootPool } from "./loot-table.js";
 import { PlayerPrefs } from "./player-prefs.js";
 
-export enum MiningWay {
+export const enum MiningWay {
 	/// Don't mine this block.
 	LeaveAlone,
-	/// Mine the block in the normal way: the tool durability should be
-	/// consumed.
+	/// Mine the block in the normal way: the tool durability should be consumed.
 	MineRegularly,
-	/// Mine the block as a bonus: the tool durability should not be
-	/// consumed.
+	/// Mine the block as a bonus: the tool durability should not be consumed.
 	MineAsABonus,
 }
 
-/** A class describing the nature of a specific block type (as opposed to
+/**
+ * A class describing the nature of a specific block type (as opposed to
  * block permutation). This is essentially a class of class but since
  * TypeScript doesn't support abstract static properties these classes are
- * implemented as singletons. See
- * https://github.com/microsoft/TypeScript/issues/34516
+ * implemented as singletons.
+ * See https://github.com/microsoft/TypeScript/issues/34516
  */
 export abstract class BlockProperties {
-	/** The ID of the sound to be played when the block is broken.
+	/**
+	 * The ID of the sound to be played when the block is broken.
 	 */
 	public abstract breakingSoundId(perm: BlockPermutation): string;
 
-	/** Dependence level of the block.
+	/**
+	 * Dependence level of the block.
 	 *
 	 * - Level 0 is a free-standing block that doesn't require any
 	 *   supporting blocks, such as cobblestone.
@@ -36,18 +37,21 @@ export abstract class BlockProperties {
 	 * - Level 3 is a block that requires support from level <3 blocks,
 	 *   such as mangrove propagules.
 	 */
+	/* #__NO_SIDE_EFFECTS__ */
 	public dependence(_perm: BlockPermutation): number {
 		return 0;
 	}
 
-	/** See if the block should be protected from getting mined.
+	/**
+	 * See if the block should be protected from getting mined.
 	 */
+	/* #__NO_SIDE_EFFECTS__ */
 	public isProtected(_perm: BlockPermutation, _player: Player, _prefs: PlayerPrefs): boolean {
 		return false;
 	}
 
-	/** See if a quick mining should be initiated by mining the block using
-	 * a given tool.
+	/**
+	 * See if a quick mining should be initiated by mining the block using a given tool.
 	 */
 	public abstract isToolSuitable(
 		perm: BlockPermutation,
@@ -55,51 +59,63 @@ export abstract class BlockProperties {
 		prefs: PlayerPrefs
 	): boolean;
 
-	/** Break a block. Most blocks turns into either `minecraft:air` or
+	/**
+	 * Break a block. Most blocks turns into either `minecraft:air` or
 	 * `minecraft:water` depending on whether it is waterlogged, but there
 	 * are some special cases like ice.
 	 */
 	public break(block: Block, _tool?: ItemStack): void {
-		if (block.isWaterlogged) block.typeId = "minecraft:water";
-		else block.typeId = "minecraft:air";
+		block.typeId = block.isWaterlogged ? "minecraft:water" : "minecraft:air";
 	}
 
-	/** See if mining the block should consume durability of the tool.
+	/**
+	 * See if mining the block should consume durability of the tool.
 	 */
+	/* #__NO_SIDE_EFFECTS__ */
 	public consumesDurability(_perm: BlockPermutation, _tool: ItemStack): boolean {
 		return true;
 	}
 
-	/** See if two blocks should be considered equivalent. In most cases
+	/**
+	 * See if two blocks should be considered equivalent. In most cases
 	 * this means `pa.equals(pb)`, which is the default implementation, but
 	 * some blocks (such as leaves) need to ignore certain block states
 	 * (e.g. `update_bit`).
 	 */
+	/* #__NO_SIDE_EFFECTS__ */
 	public isEquivalentTo(pa: BlockPermutation, pb: BlockPermutation): boolean {
 		return pa.equals(pb);
 	}
 
-	/** Get the amount of experience yielded by mining the block.
+	/**
+	 * Get the amount of experience yielded by mining the block.
 	 */
+	/* #__NO_SIDE_EFFECTS__ */
 	public experience(_perm: BlockPermutation, _tool: ItemStack): number {
 		return 0;
 	}
 
-	/** Get the loot table for the block. The default implementation
-	 * returns a loot table dropping the block itself regardless of how
-	 * it's broken.
+	/**
+	 * Get the loot table for the block. The default implementation
+	 * returns a loot table dropping the block itself regardless of
+	 * how it's broken.
 	 */
+	/* #__NO_SIDE_EFFECTS__ */
 	public lootTable(perm: BlockPermutation): LootTable {
 		const stack = perm.getItemStack(1);
-		if (stack) return new LootTable().always([new LootPool().entry(stack)]);
-		else
+		if (stack) {
+			return new LootTable().always([new LootPool().entry(stack)]);
+		} else {
 			// No corresponding items exist for this block. Drop nothing.
 			return new LootTable();
+		}
 	}
 
-	/** Determine if or how `perm` should be quick-mined as a consequence
+	/**
+	 * Determine if or how `perm` should be quick-mined as a consequence
 	 * of initiating a quick mining at `origin`.
 	 */
+	/* #__NO_SIDE_EFFECTS__ */
 	public miningWay(
 		origin: BlockPermutation,
 		perm: BlockPermutation,
@@ -114,6 +130,7 @@ class DefaultBlockProperties extends BlockProperties {
 		throw new Error(`The block ${perm.typeId} isn't meant to be quick-mined`);
 	}
 
+	/* #__NO_SIDE_EFFECTS__ */
 	public isToolSuitable(): boolean {
 		return false;
 	}
@@ -134,21 +151,24 @@ export class BlockPropertyRegistry {
 
 	public addTaggedProps(tag: string, propClass: new () => BlockProperties): this {
 		if (this.#tags.has(tag)) throw new Error(`Tagged properties redefined for tag ${tag}`);
-		else this.#tags.set(tag, new propClass());
+
+		this.#tags.set(tag, new propClass());
 		return this;
 	}
 
 	public addBlockProps(blockId: string, propClass: new () => BlockProperties): this {
-		if (this.#blocks.has(blockId))
-			throw new Error(`Block properties redefined for block ID ${blockId}`);
-		else this.#blocks.set(blockId, new propClass());
+		if (this.#blocks.has(blockId)) throw new Error(`Block properties redefined for block ID ${blockId}`);
+
+		this.#blocks.set(blockId, new propClass());
 		return this;
 	}
 
-	/** This method takes `BlockPermutation` as opposed to `BlockType` only
+	/**
+	 * This method takes `BlockPermutation` as opposed to `BlockType` only
 	 * because the latter does not have tags. It's not that the returned
 	 * `BlockProperties` will retain the permutation.
 	 */
+	/* #__NO_SIDE_EFFECTS__ */
 	public get(block: Block | BlockPermutation): BlockProperties {
 		let props = this.#cache.get(block.typeId);
 		if (!props) {
@@ -158,6 +178,7 @@ export class BlockPropertyRegistry {
 		return props;
 	}
 
+	/* #__NO_SIDE_EFFECTS__ */
 	#getUncached(block: Block | BlockPermutation): BlockProperties {
 		// Block tags are always preferred over individual IDs.
 		for (const tag of block.tags) {
