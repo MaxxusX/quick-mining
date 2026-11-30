@@ -6,6 +6,7 @@ export default defineConfig({
 	output: {
 		dir: "dist/build/bp-min/scripts/server",
 		format: "esm",
+		cleanDir: true,
 		comments: false,
 		minify: {
 			compress: {
