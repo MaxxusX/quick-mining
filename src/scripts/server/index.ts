@@ -1,10 +1,10 @@
-import "cicada-lib/shims/console.js";
 import "cicada-lib/shims/timeout.js";
 import { GameMode, Player, PlayerPermissionLevel } from "cicada-lib/player.js";
 import { Latch } from "cicada-lib/sync/latch.js";
 import { spawn } from "cicada-lib/thread.js";
 import { world } from "cicada-lib/world.js";
 import * as Fmt from "cicada-lib/fmt-code.js";
+import { logDebug } from "./logger.js";
 import { blockProps } from "./block-properties.js";
 import { MinerThread, TOOL_PROTECTION_MARGIN, HUNGER_BAR_THRESHOLD } from "./miner-thread.js";
 import { QuickMiningMode } from "./player-prefs.js";
@@ -42,19 +42,11 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	const prefs = session.playerPrefs;
 
 	if (SHOW_DEBUG_INFO) {
-		console.debug("==========");
 		if (tool) {
-			console.debug(
-				"%s is breaking a block %o using %o",
-				player.name,
-				block.typeId,
-				tool.typeId
-			);
+			logDebug(`${player.name} is breaking a block ${block.typeId} using ${tool.typeId}`);
 		} else {
-			console.debug("%s is breaking a block %o by hand", player.name, block.typeId);
+			logDebug(`${player.name} is breaking a block ${block.typeId} by hand`);
 		}
-		console.debug("Block:", block);
-		console.debug("Tool:", tool);
 	}
 
 	const perm = block.permutation;
