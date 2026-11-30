@@ -30,8 +30,13 @@ world.afterEvents.worldLoad.subscribe((_) => {
 
 world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	const player = ev.player;
-	const block = ev.block;
+	if (player.gameMode !== GameMode.Survival) return;
+	if (!isQuickMiningEnabled(player)) return;
+
 	const tool = ev.itemStack;
+	if (!tool) return;
+
+	const block = ev.block;
 	const props = blockProps.get(block);
 	const session = player.getSession<PlayerSession>();
 	const prefs = session.playerPrefs;
@@ -64,26 +69,16 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 		return;
 	}
 
-	// Quick-mining only activates when the player is using a specific kind
-	// of tool. It can therefore never be a bare hand.
-	if (!tool) return;
-
-	// Tool protection should happen regardless of whether quick-mining is
-	// enabled.
 	if (
 		ABORT_BEFORE_NAMED_TOOL_BREAKS &&
-		player.gameMode !== GameMode.Creative &&
-		tool.nameTag !== undefined &&
+		tool.nameTag &&
 		(tool.durability?.current ?? Infinity) <= TOOL_PROTECTION_MARGIN
 	) {
 		ev.cancel();
 		return;
 	}
 
-	if (!isQuickMiningEnabled(player)) return;
-
-	if (worldPrefs.consumeHungerBar && player.hunger.current < HUNGER_BAR_THRESHOLD)
-		return;
+	if (worldPrefs.consumeHungerBar && player.hunger.current < HUNGER_BAR_THRESHOLD) return;
 
 	if (!props.isToolSuitable(perm, tool, prefs)) return;
 
@@ -145,14 +140,16 @@ world.afterEvents.playerSpawn.subscribe(async (ev) => {
 
 	await propsLoaded.wait();
 
-	ev.player.sendMessage([
+	const plr = ev.player;
+
+	plr.sendMessage([
 		Fmt.toString([Fmt.setColour(Fmt.Colour.Orange)]),
 		"Quick Mining Addon v" + pkg.version,
 		Fmt.toString([Fmt.reset, Fmt.setColour(Fmt.Colour.Green)]),
 		{ translate: "game.quick-mining.message.welcome.installed" },
 		{
 			translate: (() => {
-				switch (ev.player.getSession<PlayerSession>().playerPrefs.mode) {
+				switch (plr.getSession<PlayerSession>().playerPrefs.mode) {
 					case QuickMiningMode.WhenSneaking:
 						return "game.quick-mining.message.welcome.mode.when-sneaking";
 					case QuickMiningMode.UnlessSneaking:
@@ -167,7 +164,7 @@ world.afterEvents.playerSpawn.subscribe(async (ev) => {
 		Fmt.toString([Fmt.reset]),
 	]);
 
-	ev.player.sendMessage([
+	plr.sendMessage([
 		Fmt.toString([Fmt.setColour(Fmt.Colour.Green)]),
 		{ translate: "game.quick-mining.message.welcome.prefs-cmd.0" },
 		Fmt.toString([Fmt.setColour(Fmt.Colour.WarmLightGray)]),
@@ -177,8 +174,8 @@ world.afterEvents.playerSpawn.subscribe(async (ev) => {
 		Fmt.toString([Fmt.reset]),
 	]);
 
-	if (ev.player.permissionLevel >= PlayerPermissionLevel.Operator) {
-		ev.player.sendMessage([
+	if (plr.permissionLevel >= PlayerPermissionLevel.Operator) {
+		plr.sendMessage([
 			Fmt.toString([Fmt.setColour(Fmt.Colour.Green)]),
 			{ translate: "game.quick-mining.message.welcome.admin-cmd.0" },
 			Fmt.toString([Fmt.setColour(Fmt.Colour.WarmLightGray)]),
