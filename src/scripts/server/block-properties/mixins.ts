@@ -11,28 +11,30 @@ import {
 } from "../loot-table.js";
 import { PlayerPrefs } from "../player-prefs.js";
 
-/** Mixin for blocks that should be considered equivalent ignoring a
- * certain block state. This mixin overrides `isEquivalentTo`.
+/**
+ * Mixin for blocks that should be considered equivalent ignoring a certain block state.
+ * This mixin overrides `isEquivalentTo`.
  */
 export function IgnoringState<T extends Constructor<BlockProperties>>(base: T, state: string) {
 	abstract class IgnoringState extends base {
 		public override isEquivalentTo(pa: BlockPermutation, pb: BlockPermutation): boolean {
-			if (pa.typeId === pb.typeId) {
-				for (const [key, value] of pa.states) {
-					if (key === state) continue;
-					else if (pb.states.get(key) !== value) return false;
-				}
-				return true;
-			} else {
-				return false;
+			if (pa.typeId !== pb.typeId) return false;
+
+			for (const [key, value] of pa.states) {
+				if (key === state) continue;
+				if (pb.states.get(key) !== value) return false;
 			}
+
+			return true;
 		}
 	}
+
 	return IgnoringState;
 }
 
-/** Mixin for blocks that should be considered equivalent ignoring any
- * block states. This mixin overrides `isEquivalentTo`.
+/**
+ * Mixin for blocks that should be considered equivalent ignoring any block states.
+ * This mixin overrides `isEquivalentTo`.
  */
 export function IgnoringAllStates<T extends Constructor<BlockProperties>>(base: T) {
 	abstract class IgnoringAllStates extends base {
@@ -40,35 +42,34 @@ export function IgnoringAllStates<T extends Constructor<BlockProperties>>(base: 
 			return pa.typeId === pb.typeId;
 		}
 	}
+
 	return IgnoringAllStates;
 }
 
-/// Mixin for blocks requiring a silk-touch tool to quick-mine.
+/**
+ * Mixin for blocks requiring a silk-touch tool to quick-mine.
+ */
 export function SilkTouchForQuickMining<T extends Constructor<BlockProperties & IIsToolSuitable>>(
 	base: T
 ) {
 	abstract class SilkTouchForQuickMining extends base {
-		public override isToolSuitable(
-			perm: BlockPermutation,
-			tool: ItemStack,
-			prefs: PlayerPrefs
-		) {
-			if (tool.enchantments.has("silk_touch")) return super.isToolSuitable(perm, tool, prefs);
-			else return false;
+		public override isToolSuitable(perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs) {
+			return tool.enchantments.has("silk_touch") && super.isToolSuitable(perm, tool, prefs)
 		}
 	}
+
 	return SilkTouchForQuickMining;
 }
 
-/** Interface for objects that has a concrete implementation of {@link
- * BlockProperties.prototype.isToolSuitable}.
+/**
+ * Interface for objects that has a concrete implementation of {@link BlockProperties.prototype.isToolSuitable}.
  */
 export interface IIsToolSuitable {
 	isToolSuitable(perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs): boolean;
 }
 
-/** Mixin for blocks that drop something other than the mined blocks
- * themselves.
+/**
+ * Mixin for blocks that drop something other than the mined blocks themselves.
  */
 export function Drops<T extends Constructor<BlockProperties>>(base: T, loot: LootPool | ItemStack) {
 	abstract class Drops extends base {
@@ -80,26 +81,29 @@ export function Drops<T extends Constructor<BlockProperties>>(base: T, loot: Loo
 			return this.#loots;
 		}
 	}
+
 	return Drops;
 }
 
-/** Mixin for blocks requiring a silk-touch tool to drop itself, and drop
- * nothing otherwise.
+/**
+ * Mixin for blocks requiring a silk-touch tool to drop itself, and drop nothing otherwise.
  */
 export function SilkTouchForDrop<T extends Constructor<BlockProperties>>(base: T) {
 	return Fragile(base, new LootPool());
 }
 
-/** Combination of `SilkTouchForQuickMining` and `SilkTouchForDrop`. */
+/**
+ * Combination of `SilkTouchForQuickMining` and `SilkTouchForDrop`.
+ */
 export function SilkTouchRequired<T extends Constructor<BlockProperties & IIsToolSuitable>>(
 	base: T
 ) {
 	return SilkTouchForQuickMining(SilkTouchForDrop(base));
 }
 
-/** Mixin for blocks that uses a different loot table when mined with a
- * non-silk-touch tool. This is a generalisation of {@link
- * SilkTouchForDrop}.
+/**
+ * Mixin for blocks that use a different loot table when mined with a non-silk-touch tool.
+ * This is a generalization of {@link SilkTouchForDrop}.
  */
 export function Fragile<T extends Constructor<BlockProperties>>(
 	base: T,
@@ -108,38 +112,50 @@ export function Fragile<T extends Constructor<BlockProperties>>(
 	abstract class Fragile extends base {
 		public override lootTable(perm: BlockPermutation): LootTable {
 			const stack = perm.getItemStack(1);
-			if (stack)
+			if (stack) {
 				return new LootTable()
 					.when(LootCondition.matchTool().enchantment("silk_touch"), [
+						// 100% drop
 						new LootPool().entry(stack),
-					]) // 100% drop
+					])
 					.otherwise([
+						// 100% drop
 						degraded instanceof LootPool ? degraded : new LootPool().entry(degraded),
-					]); // 100% drop
-			else
+					]);
+			} else {
 				// No corresponding items exist for this block. Drop nothing.
 				return new LootTable();
+			}
 		}
 	}
+
 	return Fragile;
 }
 
-/// Mixin for blocks that yield experience when mined with a non-silk-touch tool.
+/**
+ * Mixin for blocks that yield experience when mined with a non-silk-touch tool.
+ */
 export function YieldsExperience<T extends Constructor<BlockProperties>>(
 	base: T,
 	min: number,
 	max = min
 ) {
 	abstract class YieldsExperience extends base {
-		public override experience(_perm: BlockPermutation, tool: ItemStack): number {
-			if (tool.enchantments.has("silk_touch")) return 0;
-			else return randomIntInClosedInterval(min, max);
+		public override experience(_: BlockPermutation, tool: ItemStack): number {
+			if (tool.enchantments.has("silk_touch")) {
+				return 0;
+			} else {
+				return randomIntInClosedInterval(min, max);
+			}
 		}
 	}
+
 	return YieldsExperience;
 }
 
-/// Mixin for blocks whose drops are affected multiplicatively by Fortune.
+/**
+ * Mixin for blocks whose drops are affected multiplicatively by Fortune.
+ */
 export function MultiplicativeDrops<T extends Constructor<BlockProperties>>(
 	base: T,
 	block: ItemStack,
@@ -148,20 +164,25 @@ export function MultiplicativeDrops<T extends Constructor<BlockProperties>>(
 	drop: ItemStack
 ) {
 	const loots = new LootTable()
-		.when(LootCondition.matchTool().enchantment("silk_touch"), [new LootPool().entry(block)]) // 100% drop
+		.when(LootCondition.matchTool().enchantment("silk_touch"), [
+			new LootPool().entry(block) // 100% drop
+		])
 		.otherwise([
 			new LootPool().entry(LootEntry.item(drop).amount(minRolls, maxRolls).multiplicative()),
 		]);
 
 	abstract class MultiplicativeDrops extends base {
-		public override lootTable(_perm: BlockPermutation): LootTable {
+		public override lootTable(_: BlockPermutation): LootTable {
 			return loots;
 		}
 	}
+
 	return MultiplicativeDrops;
 }
 
-/// Mixin for blocks whose drops use discrete uniform distribution.
+/**
+ * Mixin for blocks whose drops use discrete uniform distribution.
+ */
 export function DiscreteUniformDrops<T extends Constructor<BlockProperties>>(
 	base: T,
 	block: ItemStack,
@@ -171,7 +192,9 @@ export function DiscreteUniformDrops<T extends Constructor<BlockProperties>>(
 	drop: ItemStack
 ) {
 	const loots = new LootTable()
-		.when(LootCondition.matchTool().enchantment("silk_touch"), [new LootPool().entry(block)]) // 100% drop
+		.when(LootCondition.matchTool().enchantment("silk_touch"), [
+			new LootPool().entry(block), // 100% drop
+		])
 		.otherwise([
 			new LootPool().entry(
 				LootEntry.item(drop).amount(minRolls, maxRolls).discreteUniform(limit)
@@ -179,14 +202,17 @@ export function DiscreteUniformDrops<T extends Constructor<BlockProperties>>(
 		]);
 
 	abstract class DiscreteUniformDrops extends base {
-		public override lootTable(_perm: BlockPermutation): LootTable {
+		public override lootTable(_: BlockPermutation): LootTable {
 			return loots;
 		}
 	}
+
 	return DiscreteUniformDrops;
 }
 
-/// Mixin for blocks requiring stone-tier tools to mine.
+/**
+ * Mixin for blocks requiring stone-tier tools to mine.
+ */
 export function StoneTier<T extends Constructor<BlockProperties & IIsToolSuitable>>(base: T) {
 	abstract class StoneTier extends base {
 		public override isToolSuitable(
@@ -194,20 +220,21 @@ export function StoneTier<T extends Constructor<BlockProperties & IIsToolSuitabl
 			tool: ItemStack,
 			prefs: PlayerPrefs
 		) {
-			if (
+			return (
 				tool.tags.has("minecraft:stone_tier") ||
 				tool.tags.has("minecraft:iron_tier") ||
 				tool.tags.has("minecraft:diamond_tier") ||
 				tool.tags.has("minecraft:netherite_tier")
-			)
-				return super.isToolSuitable(perm, tool, prefs);
-			else return false;
+			) && super.isToolSuitable(perm, tool, prefs);
 		}
 	}
+
 	return StoneTier;
 }
 
-/// Mixin for blocks requiring iron-tier tools to mine.
+/**
+ * Mixin for blocks requiring iron-tier tools to mine.
+ */
 export function IronTier<T extends Constructor<BlockProperties & IIsToolSuitable>>(base: T) {
 	abstract class IronTier extends base {
 		public override isToolSuitable(
@@ -215,19 +242,20 @@ export function IronTier<T extends Constructor<BlockProperties & IIsToolSuitable
 			tool: ItemStack,
 			prefs: PlayerPrefs
 		) {
-			if (
+			return (
 				tool.tags.has("minecraft:iron_tier") ||
 				tool.tags.has("minecraft:diamond_tier") ||
 				tool.tags.has("minecraft:netherite_tier")
-			)
-				return super.isToolSuitable(perm, tool, prefs);
-			else return false;
+			) && super.isToolSuitable(perm, tool, prefs);
 		}
 	}
+
 	return IronTier;
 }
 
-/// Mixin for blocks requiring diamond-tier tools to mine.
+/**
+ * Mixin for blocks requiring diamond-tier tools to mine.
+ */
 export function DiamondTier<T extends Constructor<BlockProperties & IIsToolSuitable>>(base: T) {
 	abstract class DiamondTier extends base {
 		public override isToolSuitable(
@@ -235,13 +263,12 @@ export function DiamondTier<T extends Constructor<BlockProperties & IIsToolSuita
 			tool: ItemStack,
 			prefs: PlayerPrefs
 		) {
-			if (
+			return (
 				tool.tags.has("minecraft:diamond_tier") ||
 				tool.tags.has("minecraft:netherite_tier")
-			)
-				return super.isToolSuitable(perm, tool, prefs);
-			else return false;
+			) && super.isToolSuitable(perm, tool, prefs);
 		}
 	}
+
 	return DiamondTier;
 }
