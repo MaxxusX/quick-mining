@@ -1,7 +1,7 @@
-import { BlockPermutation } from "cicada-lib/block.js";
+import { type BlockPermutation } from "@minecraft/server";
 import { ItemStack } from "cicada-lib/item/stack.js";
 import { BlockProperties, blockProps } from "../../block-properties.js";
-import { PlayerPrefs } from "../../player-prefs.js";
+import { type PlayerPrefs } from "../../player-prefs.js";
 import { Fragile } from "../mixins.js";
 
 // Bookshelf
