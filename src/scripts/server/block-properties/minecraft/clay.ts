@@ -1,4 +1,4 @@
-import { BlockPermutation } from "cicada-lib/block.js";
+import { type BlockPermutation } from "@minecraft/server";
 import { ItemStack } from "cicada-lib/item/stack.js";
 import { Constructor } from "cicada-lib/mixin.js";
 import { BlockProperties, blockProps } from "../../block-properties.js";
@@ -8,8 +8,7 @@ import { PlayerPrefs } from "../../player-prefs.js";
 /// Base class for clay-like blocks.
 abstract class ClayLikeProperties extends BlockProperties {
 	public isToolSuitable(_perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs) {
-		if (prefs.coverage.clayLike) return tool.tags.has("minecraft:is_shovel");
-		else return false;
+		return (prefs.coverage.clayLike && tool.tags.has("minecraft:is_shovel"));
 	}
 }
 
@@ -24,10 +23,11 @@ function SnowLike<T extends Constructor<BlockProperties>>(base: T) {
 			// Ignore the difference in snow layers and snow blocks. Also
 			// ignore the height of snow layers. But we must leave
 			// snow-logged plants alone (see below).
-			if (pa.typeId === "minecraft:snow_layer" || pa.typeId === "minecraft:snow")
-				if (pb.typeId === "minecraft:snow_layer" || pb.typeId === "minecraft:snow")
-					return !pa.states.get("covered_bit") && !pb.states.get("covered_bit");
-			return false;
+			return (
+				(pa.type.id === "minecraft:snow_layer" || pa.type.id === "minecraft:snow") &&
+				(pb.type.id === "minecraft:snow_layer" || pb.type.id === "minecraft:snow") &&
+				(!pa.getState("covered_bit") && !pb.getState("covered_bit"))
+			);
 		}
 	}
 	return SnowLike;
@@ -41,7 +41,9 @@ blockProps.addBlockProps(
 			.when(LootCondition.matchTool().enchantment("silk_touch"), [
 				new LootPool().entry(new ItemStack("minecraft:clay")),
 			])
-			.otherwise([new LootPool().entry(new ItemStack("minecraft:clay_ball", 4))]);
+			.otherwise([
+				new LootPool().entry(new ItemStack("minecraft:clay_ball", 4))
+			]);
 
 		public breakingSoundId(): string {
 			return "dig.gravel";
@@ -71,7 +73,9 @@ blockProps.addBlockProps(
 			.when(LootCondition.matchTool().enchantment("silk_touch"), [
 				new LootPool().entry(new ItemStack("minecraft:snow")),
 			])
-			.otherwise([new LootPool().entry(new ItemStack("minecraft:snowball", 4))]);
+			.otherwise([
+				new LootPool().entry(new ItemStack("minecraft:snowball", 4))
+			]);
 
 		public override lootTable(): LootTable {
 			return this.#loots;
@@ -93,13 +97,17 @@ blockProps.addBlockProps(
 			// be stored in NBT but there's no block components for
 			// that. This means we cannot uncover plants without removing
 			// them entirely.
-			if (perm.states.get("covered_bit")) return false;
-			else return super.isToolSuitable(perm, tool, prefs);
+			if (perm.getState("covered_bit")) return false;
+
+			return super.isToolSuitable(perm, tool, prefs);
 		}
 
 		readonly #silkPoolFor: LootPool[] = new Array(8).fill(0).map((_, height) => {
-			if (height == 7) return new LootPool().entry(new ItemStack("minecraft:snow"));
-			else return new LootPool().entry(new ItemStack("minecraft:snow_layer", height + 1));
+			if (height == 7) {
+				return new LootPool().entry(new ItemStack("minecraft:snow"));
+			} else {
+				return new LootPool().entry(new ItemStack("minecraft:snow_layer", height + 1));
+			}
 		});
 		readonly #nonSilkPoolFor: LootPool[] = new Array(8).fill(0).map((_, height) => {
 			switch (height) {
@@ -116,7 +124,7 @@ blockProps.addBlockProps(
 				case 7:
 					return new LootPool().entry(new ItemStack("minecraft:snowball", 4));
 				default:
-					throw new Error(`impossible case`);
+					throw new Error("impossible case");
 			}
 		});
 		readonly #lootsFor: LootTable[] = new Array(8).fill(0).map((_, height) => {
@@ -124,7 +132,9 @@ blockProps.addBlockProps(
 				.when(LootCondition.matchTool().enchantment("silk_touch"), [
 					this.#silkPoolFor[height]!,
 				])
-				.otherwise([this.#nonSilkPoolFor[height]!]);
+				.otherwise([
+					this.#nonSilkPoolFor[height]!
+				]);
 		});
 
 		public override lootTable(perm: BlockPermutation): LootTable {
