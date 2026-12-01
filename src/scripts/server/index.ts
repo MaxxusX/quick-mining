@@ -30,7 +30,8 @@ world.afterEvents.worldLoad.subscribe((_) => {
 
 world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	const player = ev.player;
-	if (player.gameMode !== GameMode.Survival) return;
+	const plrRaw = player.rawPlayer;
+	if (plrRaw.getGameMode() !== GameMode.Survival) return;
 	if (!isQuickMiningEnabled(player)) return;
 
 	const tool = ev.itemStack;
@@ -43,9 +44,9 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 
 	if (SHOW_DEBUG_INFO) {
 		if (tool) {
-			logDebug(`${player.name} is breaking a block ${block.typeId} using ${tool.typeId}`);
+			logDebug(`${plrRaw.name} is breaking a block ${block.typeId} using ${tool.typeId}`);
 		} else {
-			logDebug(`${player.name} is breaking a block ${block.typeId} by hand`);
+			logDebug(`${plrRaw.name} is breaking a block ${block.typeId} by hand`);
 		}
 	}
 
@@ -54,9 +55,9 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 		// This block is not meant to be mined. See below for the reason
 		// why we teleport the player.
 		ev.cancel();
-		if (isStandingOn(player, block)) {
-			const loc = player.raw.location;
-			runProtected(() => player.raw.teleport(loc));
+		if (isStandingOn(plrRaw, block)) {
+			const loc = plrRaw.location;
+			runProtected(() => plrRaw.teleport(loc));
 		}
 		return;
 	}
@@ -86,10 +87,10 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	// to start falling and then get pushed to a side and fall after
 	// all. Work around the issue by teleporting the player to the location
 	// where they initially were.
-	if (isStandingOn(player, block)) {
+	if (isStandingOn(plrRaw, block)) {
 		// But of course we can only do it after exiting the read-only mode.
-		const loc = player.raw.location;
-		runProtected(() => player.raw.teleport(loc));
+		const loc = plrRaw.location;
+		runProtected(() => plrRaw.teleport(loc));
 	}
 
 	if (session.runningMiner) {
