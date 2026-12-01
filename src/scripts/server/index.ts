@@ -1,7 +1,11 @@
+import { world } from "@minecraft/server";
 import { GameMode, Player, PlayerPermissionLevel } from "cicada-lib/player.js";
 import { Latch } from "cicada-lib/sync/latch.js";
 import { spawn } from "cicada-lib/thread.js";
-import { world } from "cicada-lib/world.js";
+import { world as cicadaWorld } from "cicada-lib/world.js";
+import { BlockPermutation } from "cicada-lib/block/permutation.js";
+import { Player } from "cicada-lib/player.js";
+import { ItemStack } from "cicada-lib/item/stack.js";
 import { Color } from "./colors.js";
 import { logDebug } from "./logger.js";
 import { runProtected } from "./pcall.js";
@@ -19,8 +23,8 @@ import "./commands.js";
 const SHOW_DEBUG_INFO = false;
 
 const propsLoaded = new Latch(1);
-world.afterEvents.worldLoad.subscribe((_) => {
-	world.usePlayerSessions(PlayerSession);
+cicadaWorld.afterEvents.worldLoad.subscribe((_) => {
+	cicadaWorld.usePlayerSessions(PlayerSession);
 
 	spawn(async function* () {
 		yield* MinecraftProps.load();
@@ -30,55 +34,63 @@ world.afterEvents.worldLoad.subscribe((_) => {
 
 world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	const player = ev.player;
-	const plrRaw = player.rawPlayer;
-	if (plrRaw.getGameMode() !== GameMode.Survival) return;
-	if (!isQuickMiningEnabled(player)) return;
+	const cicadaPlayer = new Player(player);
+	if (player.getGameMode() !== GameMode.Survival) return;
+	const session = cicadaPlayer.getSession<PlayerSession>();
+	const prefs = session.playerPrefs;
+	switch (prefs.mode) {
+		case QuickMiningMode.AlwaysDisabled:
+			return;
+		case QuickMiningMode.WhenSneaking:
+			if (!player.isSneaking) return;
+			break;
+		case QuickMiningMode.UnlessSneaking:
+			if (player.isSneaking) return;
+			break;
+		case QuickMiningMode.AlwaysEnabled:
+			break;
+	}
 
 	const tool = ev.itemStack;
 	if (!tool) return;
+	const cicadaTool = new ItemStack(tool);
 
 	const block = ev.block;
 	const props = blockProps.get(block);
-	const session = player.getSession<PlayerSession>();
-	const prefs = session.playerPrefs;
 
 	if (SHOW_DEBUG_INFO) {
-		if (tool) {
-			logDebug(`${plrRaw.name} is breaking a block ${block.typeId} using ${tool.typeId}`);
-		} else {
-			logDebug(`${plrRaw.name} is breaking a block ${block.typeId} by hand`);
-		}
+		logDebug(`${player.name} is breaking a block ${block.typeId} using ${cicadaTool.typeId}`);
 	}
 
-	const perm = block.permutation;
-	if (props.isProtected(perm, player, prefs)) {
+	const perm = new BlockPermutation(block.permutation);
+	if (props.isProtected(perm, cicadaPlayer, prefs)) {
 		// This block is not meant to be mined. See below for the reason
 		// why we teleport the player.
-		ev.cancel();
-		if (isStandingOn(plrRaw, block)) {
-			const loc = plrRaw.location;
-			runProtected(() => plrRaw.teleport(loc));
+		ev.cancel = true;
+		if (isStandingOn(player, block)) {
+			const loc = player.location;
+			runProtected(() => player.teleport(loc));
 		}
 		return;
 	}
 
 	if (
 		ABORT_BEFORE_NAMED_TOOL_BREAKS &&
-		tool.nameTag &&
-		(tool.durability?.current ?? Infinity) <= TOOL_PROTECTION_MARGIN
+		cicadaTool.nameTag &&
+		(cicadaTool.durability?.current ?? Infinity) <= TOOL_PROTECTION_MARGIN
 	) {
-		ev.cancel();
+		ev.cancel = true;
 		return;
 	}
 
-	if (worldPrefs.consumeHungerBar && player.hunger.current < HUNGER_BAR_THRESHOLD) return;
+	if (worldPrefs.consumeHungerBar && cicadaPlayer.hunger.current < HUNGER_BAR_THRESHOLD) return;
 
-	if (!props.isToolSuitable(perm, tool, prefs)) return;
+	if (!props.isToolSuitable(perm, cicadaTool, prefs)) return;
 
 	// Now we know we should do a quick-mining. We are going to break
 	// blocks in our own way, so we first need to cancel the regular
 	// breakage before leaving this event handler.
-	ev.cancel();
+	ev.cancel = true;
 
 	// When a player initiates a quick-mining by breaking a block they are
 	// standing on, the block briefly disappears on the client side
@@ -87,10 +99,10 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	// to start falling and then get pushed to a side and fall after
 	// all. Work around the issue by teleporting the player to the location
 	// where they initially were.
-	if (isStandingOn(plrRaw, block)) {
+	if (isStandingOn(player, block)) {
 		// But of course we can only do it after exiting the read-only mode.
-		const loc = plrRaw.location;
-		runProtected(() => plrRaw.teleport(loc));
+		const loc = player.location;
+		runProtected(() => player.teleport(loc));
 	}
 
 	if (session.runningMiner) {
@@ -100,33 +112,16 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	} else {
 		// There are currently no running miner threads spawned by this
 		// player. We can spawn one.
-		const slot = player.inventory.slot(player.selectedSlotIndex);
+		const slot = cicadaPlayer.inventory.slot(cicadaPlayer.selectedSlotIndex);
 		(async () => {
-			session.runningMiner = new MinerThread(player, slot, tool, block, perm).start();
+			session.runningMiner = new MinerThread(cicadaPlayer, slot, cicadaTool, block, perm).start();
 			await session.runningMiner.join();
 			session.runningMiner = null;
 		})();
 	}
 });
 
-/* #__NO_SIDE_EFFECTS__ */
-function isQuickMiningEnabled(player: Player): boolean {
-	switch (player.getSession<PlayerSession>().playerPrefs.mode) {
-		case QuickMiningMode.WhenSneaking:
-			return player.isSneaking;
-
-		case QuickMiningMode.UnlessSneaking:
-			return !player.isSneaking;
-
-		case QuickMiningMode.AlwaysEnabled:
-			return true;
-
-		case QuickMiningMode.AlwaysDisabled:
-			return false;
-	}
-}
-
-world.afterEvents.playerSpawn.subscribe(async (ev) => {
+cicadaWorld.afterEvents.playerSpawn.subscribe(async (ev) => {
 	if (!ev.initialSpawn) return;
 
 	await propsLoaded.wait();
