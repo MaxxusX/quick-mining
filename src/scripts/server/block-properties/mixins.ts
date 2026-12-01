@@ -1,4 +1,4 @@
-import { BlockPermutation } from "cicada-lib/block.js";
+import { BlockPermutation } from "@minecraft/server";
 import { ItemStack } from "cicada-lib/item/stack.js";
 import { Constructor } from "cicada-lib/mixin.js";
 import { BlockProperties } from "../block-properties.js";
@@ -27,11 +27,11 @@ export function IgnoringState<T extends Constructor<BlockProperties>>(base: T, s
 	abstract class IgnoringState extends base {
 		/* #__NO_SIDE_EFFECTS__ */
 		public override isEquivalentTo(pa: BlockPermutation, pb: BlockPermutation): boolean {
-			if (pa.typeId !== pb.typeId) return false;
+			if (pa.type.id !== pb.type.id) return false;
 
 			for (const [key, value] of pa.states) {
 				if (key === state) continue;
-				if (pb.states.get(key) !== value) return false;
+				if (pb.getState(key) !== value) return false;
 			}
 
 			return true;
@@ -50,7 +50,7 @@ export function IgnoringAllStates<T extends Constructor<BlockProperties>>(base: 
 	abstract class IgnoringAllStates extends base {
 		/* #__NO_SIDE_EFFECTS__ */
 		public override isEquivalentTo(pa: BlockPermutation, pb: BlockPermutation): boolean {
-			return pa.typeId === pb.typeId;
+			return pa.type.id === pb.type.id;
 		}
 	}
 
@@ -128,7 +128,7 @@ export function Fragile<T extends Constructor<BlockProperties>>(
 				return new LootTable()
 					.when(LootCondition.matchTool().enchantment("silk_touch"), [
 						// 100% drop
-						new LootPool().entry(stack),
+						new LootPool().entry(new ItemStack(rawStack)),
 					])
 					.otherwise([
 						// 100% drop
