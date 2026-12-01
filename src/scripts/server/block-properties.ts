@@ -1,4 +1,4 @@
-import { Block, BlockPermutation } from "cicada-lib/block.js";
+import { Block, BlockPermutation } from "@minecraft/server";
 import { Player } from "cicada-lib/player.js";
 import { ItemStack } from "cicada-lib/item/stack.js";
 import { LootTable, LootPool } from "./loot-table.js";
@@ -65,7 +65,7 @@ export abstract class BlockProperties {
 	 * are some special cases like ice.
 	 */
 	public break(block: Block, _tool?: ItemStack): void {
-		block.typeId = block.isWaterlogged ? "minecraft:water" : "minecraft:air";
+		block.setType(block.isWaterlogged ? "minecraft:water" : "minecraft:air");
 	}
 
 	/**
@@ -84,7 +84,7 @@ export abstract class BlockProperties {
 	 */
 	/* #__NO_SIDE_EFFECTS__ */
 	public isEquivalentTo(pa: BlockPermutation, pb: BlockPermutation): boolean {
-		return pa.equals(pb);
+		return pa.matches(pb.type.id, pb.getAllStates());
 	}
 
 	/**
@@ -104,7 +104,7 @@ export abstract class BlockProperties {
 	public lootTable(perm: BlockPermutation): LootTable {
 		const stack = perm.getItemStack(1);
 		if (stack) {
-			return new LootTable().always([new LootPool().entry(stack)]);
+			return new LootTable().always([new LootPool().entry(new ItemStack(rawStack))]);
 		} else {
 			// No corresponding items exist for this block. Drop nothing.
 			return new LootTable();
@@ -127,7 +127,7 @@ export abstract class BlockProperties {
 
 class DefaultBlockProperties extends BlockProperties {
 	public breakingSoundId(perm: BlockPermutation): string {
-		throw new Error(`The block ${perm.typeId} isn't meant to be quick-mined`);
+		throw new Error(`The block ${perm.type.id} isn't meant to be quick-mined`);
 	}
 
 	/* #__NO_SIDE_EFFECTS__ */
@@ -170,10 +170,11 @@ export class BlockPropertyRegistry {
 	 */
 	/* #__NO_SIDE_EFFECTS__ */
 	public get(block: Block | BlockPermutation): BlockProperties {
-		let props = this.#cache.get(block.typeId);
+		const id = block.type.id;
+		let props = this.#cache.get(id);
 		if (!props) {
 			props = this.#getUncached(block);
-			this.#cache.set(block.typeId, props);
+			this.#cache.set(id, props);
 		}
 		return props;
 	}
@@ -181,7 +182,7 @@ export class BlockPropertyRegistry {
 	/* #__NO_SIDE_EFFECTS__ */
 	#getUncached(block: Block | BlockPermutation): BlockProperties {
 		// Block tags are always preferred over individual IDs.
-		for (const tag of block.tags) {
+		for (const tag of block.getTags()) {
 			const props = this.#tags.get(tag);
 			if (props) return props;
 		}
