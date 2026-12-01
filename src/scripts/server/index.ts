@@ -1,10 +1,10 @@
-import { system } from "@minecraft/server";
 import { GameMode, Player, PlayerPermissionLevel } from "cicada-lib/player.js";
 import { Latch } from "cicada-lib/sync/latch.js";
 import { spawn } from "cicada-lib/thread.js";
 import { world } from "cicada-lib/world.js";
 import { Color } from "./colors.js";
 import { logDebug } from "./logger.js";
+import { runProtected } from "./pcall.js";
 import { blockProps } from "./block-properties.js";
 import { MinerThread, TOOL_PROTECTION_MARGIN, HUNGER_BAR_THRESHOLD } from "./miner-thread.js";
 import { QuickMiningMode } from "./player-prefs.js";
@@ -55,8 +55,8 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 		// why we teleport the player.
 		ev.cancel();
 		if (isStandingOn(player, block)) {
-			const loc = player.location;
-			system.run(() => player.teleport(loc));
+			const loc = player.raw.location;
+			runProtected(() => player.raw.teleport(loc));
 		}
 		return;
 	}
@@ -88,8 +88,8 @@ world.beforeEvents.playerBreakBlock.subscribe((ev) => {
 	// where they initially were.
 	if (isStandingOn(player, block)) {
 		// But of course we can only do it after exiting the read-only mode.
-		const loc = player.location;
-		system.run(() => player.teleport(loc));
+		const loc = player.raw.location;
+		runProtected(() => player.raw.teleport(loc));
 	}
 
 	if (session.runningMiner) {
