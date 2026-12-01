@@ -1,6 +1,5 @@
 // TODO: shouldn't this be type import?
-import { type Block } from "cicada-lib/block.js";
-import { type Entity } from "@minecraft/server";
+import { type Entity, type Block } from "@minecraft/server";
 
 // Assumed length of the entity hitbox
 const DELTA = 0.3;
