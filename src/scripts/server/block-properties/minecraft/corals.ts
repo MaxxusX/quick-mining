@@ -1,12 +1,12 @@
-import { BlockPermutation } from "cicada-lib/block.js";
+import { type BlockPermutation } from "@minecraft/server";
 import { ItemStack } from "cicada-lib/item/stack.js";
 import { BlockProperties, MiningWay, blockProps } from "../../block-properties.js";
 import { LootCondition, LootTable, LootPool } from "../../loot-table.js";
 import { PlayerPrefs } from "../../player-prefs.js";
 import { IgnoringAllStates, SilkTouchForDrop } from "../mixins.js";
-import "cicada-lib/shims/set-union.js";
+// import "cicada-lib/shims/set-union.js";
 
-const CORAL_VARIANTS = ["tube", "brain", "bubble", "fire", "horn"];
+const CORAL_VARIANTS = ["tube", "brain", "bubble", "fire", "horn"] as const;
 
 const CORAL_IDS: Set<string> = new Set(
 	CORAL_VARIANTS.map((variant) => `minecraft:${variant}_coral`)
@@ -55,9 +55,9 @@ class CoralProperties extends SilkTouchForDrop(IgnoringAllStates(BlockProperties
 
 	public isToolSuitable(_perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs) {
 		// Quick-mining can only be initiated with a silk-touch pick.
-		if (prefs.coverage.corals)
-			return tool.tags.has("minecraft:is_pickaxe") && tool.enchantments.has("silk_touch");
-		else return false;
+		return (prefs.coverage.corals &&
+				tool.tags.has("minecraft:is_pickaxe") &&
+				tool.enchantments.has("silk_touch"));
 	}
 }
 
@@ -70,29 +70,30 @@ class CoralBlockProperties extends IgnoringAllStates(BlockProperties) {
 	public isToolSuitable(_perm: BlockPermutation, tool: ItemStack, prefs: PlayerPrefs) {
 		// Quick-mining can be initiated without a silk-touch as long as
 		// it's a pickaxe, but doing so kills the coral.
-		if (prefs.coverage.corals) return tool.tags.has("minecraft:is_pickaxe");
-		else return false;
+		return (prefs.coverage.corals && tool.tags.has("minecraft:is_pickaxe"));
 	}
 
 	public override lootTable(perm: BlockPermutation): LootTable {
-		if (CORAL_BLOCK_IDS.has(perm.typeId)) {
+		if (CORAL_BLOCK_IDS.has(perm.type.id)) {
 			// Mining live coral blocks without silk-touch pick drops dead
 			// counterparts.
-			const deadId = DEAD_CORAL_BLOCK_ID_FOR.get(perm.typeId);
-			if (!deadId) throw new Error(`No dead counterpart was found for ${perm.typeId}`);
+			const deadId = DEAD_CORAL_BLOCK_ID_FOR.get(perm.type.id);
+			if (!deadId) throw new Error(`No dead counterpart was found for ${perm.type.id}`);
 
 			return new LootTable()
 				.when(LootCondition.matchTool().enchantment("silk_touch"), [
-					new LootPool().entry(new ItemStack(perm.typeId)),
+					new LootPool().entry(new ItemStack(perm.type.id)),
 				])
-				.otherwise([new LootPool().entry(new ItemStack(deadId))]);
+				.otherwise([
+					new LootPool().entry(new ItemStack(deadId))
+				]);
 		} else {
 			return super.lootTable(perm);
 		}
 	}
 
 	readonly #bonusIDs = new Set(["minecraft:sea_pickle"])
-		// @ts-ignore: TypeScript complains because Set.prototype.union
+		// TypeScript complains because Set.prototype.union
 		// doesn't exist but we have a shim.
 		.union(CORAL_IDS)
 		.union(DEAD_CORAL_IDS)
@@ -101,7 +102,7 @@ class CoralBlockProperties extends IgnoringAllStates(BlockProperties) {
 	public override miningWay(origin: BlockPermutation, perm: BlockPermutation): MiningWay {
 		if (this.isEquivalentTo(origin, perm)) {
 			return MiningWay.MineRegularly;
-		} else if (this.#bonusIDs.has(perm.typeId)) {
+		} else if (this.#bonusIDs.has(perm.type.id)) {
 			// This is not ideal because the direction of the coral fan is
 			// not taken into account. We don't know whether the coral
 			// block this particular fan is attaching to is being mined or
@@ -126,9 +127,7 @@ for (const id of CORAL_FAN_IDS) blockProps.addBlockProps(id, CoralProperties);
 for (const id of DEAD_CORAL_FAN_IDS) blockProps.addBlockProps(id, CoralProperties);
 
 // Coral Block
-for (const id of CORAL_BLOCK_IDS) {
-	blockProps.addBlockProps(id, CoralBlockProperties);
-}
+for (const id of CORAL_BLOCK_IDS) blockProps.addBlockProps(id, CoralBlockProperties);
 
 // Dead Coral Block
 for (const id of DEAD_CORAL_BLOCK_IDS) blockProps.addBlockProps(id, CoralBlockProperties);
